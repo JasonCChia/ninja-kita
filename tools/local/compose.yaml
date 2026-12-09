@@ -1,0 +1,36 @@
+name: pockie-local
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: pockie-root-local-only
+      MARIADB_DATABASE: webgamedb
+      MARIADB_USER: pockie
+      MARIADB_PASSWORD: pockie-local-only
+    command: ["--character-set-server=utf8", "--collation-server=utf8_general_ci", "--sql-mode=", "--lower-case-table-names=1"]
+    volumes:
+      - database:/var/lib/mysql
+      - ./state/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  game:
+    image: pockie-local-runtime
+    build:
+      context: .
+    init: true
+    stop_grace_period: 210s
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18100:18100"
+      - "127.0.0.1:18101:18101"
+    volumes:
+      - ../..:/repo:ro
+      - ./state:/runtime
+    shm_size: 256mb
+volumes:
+  database:

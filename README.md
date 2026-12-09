@@ -1,2 +1,127 @@
 # pockie-ninja
 Backup from Pockie Ninja's service
+
+## Menjalankan lokal melalui Ruffle
+
+Runtime Linux memakai Docker Compose, Wine, Java 8 Windows, MariaDB, dan Ruffle
+0.8.0. Dari root proyek, dengan Python 3.9+ dan Docker Compose tersedia:
+
+```sh
+sh tools/local/local.sh start
+```
+
+Buka **http://127.0.0.1:18100**. Tunggu tulisan **Server siap** sebelum login.
+Akun uji lokal: **localninja**, password **localninja**. Database pertama kali
+dibuat dari struktur tabel backup, tanpa mengimpor akun atau karakter lama.
+Unduhan dependensi awal diperiksa SHA-256; sesudah tersedia, player, SWF,
+aset, dan koneksi game disajikan dari komputer lokal.
+
+```sh
+sh tools/local/local.sh status
+sh tools/local/local.sh logs
+sh tools/local/local.sh stop
+```
+
+Data karakter disimpan dalam volume Docker `pockie-local_database`. Runtime
+dan log ada di `tools/local/state`; file asli tidak ditimpa. Perintah `stop`
+meminta game menyimpan data sebelum backend dihentikan. Jangan menghapus volume
+database jika ingin mempertahankan progres.
+
+Konfigurasi lokal menjalankan satu game server, tiga pubdata, gamedb, dan
+gateway 7001 di jaringan container. Browser memakai WebSocket 18101 untuk
+menjangkau TCP gateway; hanya port HTTP 18100 dan WebSocket 18101 diterbitkan
+ke loopback host. CAS dan layanan pembayaran lama tidak dibutuhkan untuk
+login akun lokal.
+URL rekaman pertarungan yang semula menunjuk ke port HTTP 80 diarahkan oleh
+konfigurasi Ruffle ke server lokal 18100 dan disajikan dari runtime fight.
+
+Salinan skrip backend diberi pustaka kompatibilitas Rhino milik Nashorn agar
+`importPackage` dari Java 6 berjalan pada Java 8. Overlay paket aset juga
+menambahkan opsi `Jumpfight=1` yang hilang dari konfigurasi client: opsi bawaan
+ini melewati tayangan pertarungan pengantar setelah membuat karakter.
+Seluruh 539 record aset lain dalam paket dasar dipertahankan byte demi byte.
+Client yang disajikan direkonstruksi dari tujuh bagian sesuai manifest
+`apache/dm.dm`, dengan SHA-256 diperiksa. SWF mandiri dalam backup berbeda
+build sehingga tidak dipakai sebagai client runtime.
+
+Pengujian browser dapat dijalankan dengan Chrome yang sudah terpasang:
+
+```sh
+npm ci --prefix tools/local
+node tools/local/check-player.cjs --login
+```
+
+Screenshot dan log pengujian disimpan di `tools/local/state`.
+Alur yang sudah diuji melalui Ruffle: login, membuat karakter, masuk desa,
+dialog NPC, menyelesaikan quest pertama, membuka paket pemula, serta
+pertarungan Sunflower sampai animasi dan layar hasil selesai. Fitur level
+lanjut dan event belum diuji menyeluruh.
+Restart normal juga telah diuji: snapshot tersimpan dan karakter dimuat
+kembali dengan lokasi serta HP terakhirnya.
+
+Konsol server memakai `LocalLauncher` agar perintah simpan/tutup tetap bekerja
+melalui Wine. Bytecode Java 8 disertakan; untuk membangunnya kembali:
+
+```sh
+javac --release 8 -d tools/local/java tools/local/java/LocalLauncher.java
+```
+
+## Gateway lokal (Windows x64)
+
+Varian `app/bin/DmEnter-local.exe` melewati validasi `.lic` dan mengikat listener
+ke **127.0.0.1**. Jalankan `tools\local\start-gateway.cmd` dari Windows untuk
+membuka gateway 7001, 7002, dan 7003. Masing-masing meneruskan koneksi ke game
+server 127.0.0.1 pada port 8001, 8002, dan 8003. INI khusus lokal mengaktifkan
+`canlogin=1` untuk ketiga gateway. Binary, INI, dan lisensi asli tetap tersedia.
+
+Untuk membuat ulang binary, jalankan dari root repo dengan Python 3:
+
+```sh
+python tools/local/patch_dmenter.py
+python -m unittest discover -s tools/local -p 'test_*.py' -v
+```
+
+Patcher hanya menerima SHA-256 binary yang telah dianalisis:
+`89bc9cc69e03a6b6db0372fcfe929837f0af97f39957ffcc7ccb440fac75601b`.
+Output yang dihasilkan:
+`766da52cfd8ac099150b80be3db3fec611c1036159e0f3e8e5c3de26e39d569c`.
+Untuk kembali ke gateway asli, tutup proses lokal lalu gunakan `proxy01.bat`
+sampai `proxy03.bat` seperti sebelumnya.
+
+### Hasil reverse engineering
+
+Simbol dari `app/bin/DmEnter.map` cocok dengan executable PE32+ x64 ini:
+
+| Lokasi VA | Temuan |
+| --- | --- |
+| `0x140009690` | `DmLic::IsCanStart(char*, int, int)`: membuat nama IP.port.lic, membaca lisensi, memeriksa masa berlaku, izin jaringan luar, port, MAC, dan volume |
+| `0x14002ECE0` | `DmEnterServer::IsCanStart`: status 0 mencoba IP berikutnya, 1 gagal, 2 atau 3 diterima |
+| `0x140036890` | Slot pertama vtable DmLic mengarah ke IsCanStart |
+| `0x14000A130`, `0x14000A140`, `0x14000A150` | Getter PCU, jumlah role, dan nama target dari objek lisensi |
+| `0x14001B347` | Penulisan sin_addr untuk bind, semula INADDR_ANY |
+
+Patch mengalihkan slot vtable ke fungsi leaf baru di padding `.text`, RVA
+`0x32240`. Fungsi itu mengisi PCU=6500, jumlah role=6500, target=`local`, lalu
+mengembalikan status 2. Ukuran virtual `.text` diperluas dalam raw section yang
+sudah ada dan checksum PE dihitung ulang. Fungsi lisensi asli dan metadata
+unwind tetap utuh. Immediate alamat bind diubah menjadi 127.0.0.1.
+Tidak perlu memasang atau memalsukan IP publik 202.93.17.53.
+
+### Validasi gateway
+
+Tiga pengujian lulus: struktur/artifact patch, penolakan binary tak dikenal,
+dan eksekusi native instruksi stub x64 dengan jembatan ABI untuk memeriksa
+status dan isi objek. Executable juga telah dijalankan melalui Wine bersama
+DLL jaringan asli dan backend Java; koneksi WebSocket Ruffle berhasil menerima
+handshake gateway, login akun lokal, dan respons pembuatan karakter.
+
+Untuk penggunaan Windows di luar Docker, konfigurasi asli `app/bin/config`
+masih memuat IP lama dan batch lama masih memakai `D:\app\bin` serta JDK 6.
+Sesuaikan alamat dan path jika memakai batch tersebut. Runtime Docker di atas
+menghasilkan konfigurasi terpisah yang sudah menunjuk ke layanan lokal.
+Protokol dan kunci encode/decode tetap memakai nilai asli game.
+
+Saat menguji di Windows, setelah backend siap, jalankan launcher lalu cek
+`Get-NetTCPConnection -State Listen -LocalPort 7001,7002,7003` di PowerShell.
+Listener harus beralamat 127.0.0.1. Periksa jendela/log gateway jika proses
+langsung berhenti; koneksi ke backend 8001–8003 tetap harus berhasil.

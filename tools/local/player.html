@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pockie Ninja Lokal</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #151923; color: #f3ead9; font: 16px system-ui; }
+  header { display: flex; align-items: center; gap: 20px; padding: 12px 20px; }
+  h1 { font-size: 20px; margin: 0; }
+  #status { font-size: 13px; color: #cabfae; }
+  #game { width: 100%; height: calc(100vh - 55px); min-height: 650px; }
+  ruffle-player { width: 100%; height: 100%; }
+</style>
+<header><h1>Pockie Ninja · Lokal</h1><span id="status">Memeriksa server…</span></header>
+<main id="game"></main>
+<script>
+  window.RufflePlayer = { config: {
+    autoplay: 'on', unmuteOverlay: 'hidden', logLevel: 'info',
+    allowScriptAccess: true,
+    urlRewriteRules: [[new RegExp('^http://127[.]0[.]0[.]1(:80)?/fight/'),
+      `${location.origin}/fight/`]],
+    socketProxy: [{ host: '127.0.0.1', port: 7001,
+      proxyUrl: `ws://${location.hostname}:18101/gateway` }]
+  }};
+  // Cookie helpers expected by the original Flash client.
+  window.api = { cookieUtil: {
+    getCookie: name => localStorage.getItem(name) || '',
+    setCookie: (name, value) => localStorage.setItem(name, value)
+  }};
+  async function updateStatus() {
+    try {
+      const data = await (await fetch('/health')).json();
+      const entries = Object.entries(data);
+      const failures = entries.filter(([, s]) => s.exit_code !== null);
+      const ready = entries.filter(([, s]) => s.ready).length;
+      document.querySelector('#status').textContent = failures.length
+        ? `Layanan berhenti: ${failures.map(([name]) => name).join(', ')}`
+        : (ready === 6 ? 'Server siap · akun: localninja / localninja'
+          : `Menyiapkan server · ${ready}/6 layanan siap`);
+    } catch { document.querySelector('#status').textContent = 'Server lokal tidak terhubung'; }
+  }
+  setInterval(updateStatus, 3000);
+  window.addEventListener('load', async () => {
+    const player = window.RufflePlayer.newest().createPlayer();
+    player.id = 'dreamFlash';
+    document.querySelector('#game').appendChild(player);
+    window.gamePlayer = player;
+    await player.ruffle().load({ url: '/LittleNinjasClient.swf' });
+  });
+</script>
+<script src="/ruffle/ruffle.js"></script>
+</html>
