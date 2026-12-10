@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const {route} = require('./local-links.js');
+const origin = 'http://127.0.0.1:18100';
+assert.equal(route('http://pay.haohaowan.com/billing/guide?account=localninja',origin),origin+'/topup?username=localninja');
+assert.equal(route('https://register.haohaowan.com/user/create?',origin),origin+'/register');
+assert.equal(route('http://forum.gameweb.co.id',origin),origin+'/services/community');
+assert.equal(route('javascript:alert(1)',origin),origin+'/services/link');
+assert.equal(route('/topup?account=localninja',origin),origin+'/topup?account=localninja');
+const opened=[];
+const sandbox={URL,location:{origin},window:{open:(...args)=>opened.push(args)},document:{addEventListener:()=>{}},HTMLAnchorElement:class{}};
+vm.runInNewContext(fs.readFileSync(require.resolve('./local-links.js'),'utf8'),sandbox);
+sandbox.window.open('http://pay.haohaowan.com/billing/guide','_blank');
+assert.equal(opened[0][0],origin+'/topup');
+console.log('PASS: native popup interception and local navigation routes');

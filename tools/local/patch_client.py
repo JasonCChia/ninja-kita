@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Repair the missing new-character transition flag in a local asset overlay."""
+"""Prepare local client compatibility patches and redirect legacy service links."""
 from pathlib import Path
 import hashlib
 import struct
 import zlib
+from local_links import AMFLinks, URLS, rewrite_client_links
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 'v0.3.21.0.2_'
@@ -21,24 +22,6 @@ def records(data):
         offset += 4 + size
     if offset != len(data):
         raise ValueError('Invalid base-resource boundary')
-
-
-def local_registration(config):
-    # Replace one inline AMF3 string without changing its reference-table index.
-    marker = b'\x13RegistUrl\x06'
-    start = config.index(marker) + len(marker)
-    end = start
-    header = 0
-    for index in range(4):
-        value = config[end]
-        end += 1
-        header = (header << (8 if index == 3 else 7)) | (value if index == 3 else value & 127)
-        if index == 3 or value < 128:
-            break
-    assert header & 1, 'Registration URL must be an inline string'
-    length = header >> 1
-    url = b'/register'
-    return config[:start] + bytes([len(url) * 2 + 1]) + url + config[end + length:]
 
 
 def reconstruct_client():
@@ -82,17 +65,20 @@ def patch_client(output):
             config = config[:-1] + b'\x13Jumpfight\x06\x031\x01'
             payload = payload[:name_length] + zlib.compress(config)
             changed += 1
-        if name in ('Binary_GameDataConfig.kv', 'Binary_PlatConfigLocal.kv'):
+        if name.startswith('Binary_'):
             name_length = 2 + len(name.encode())
-            config = local_registration(zlib.decompress(payload[name_length:]))
-            payload = payload[:name_length] + zlib.compress(config)
+            data = zlib.decompress(payload[name_length:])
+            if URLS.search(data.decode('utf-8', errors='replace')):
+                data = AMFLinks(data).rewrite()
+                payload = payload[:name_length] + zlib.compress(data)
         patched.append((name, payload))
     assert changed == 1
     packed = b''.join(struct.pack('>I', len(payload)) + payload for _, payload in patched)
     assert list(records(packed)) == patched
     for (name, before), (other_name, after) in zip(original, patched):
         assert name == other_name
-        if name not in ('Binary_GameDataConfig.kv', 'Binary_PlatConfigLocal.kv'):
+        if name not in ('Binary_GameDataConfig.kv', 'Binary_GameFeature.kv', 'Binary_PlatConfigLocal.kv',
+                        'Binary_News.tab', 'Binary_strategy.kv', 'Binary_LanguageLimit_LianYun.kv'):
             assert before == after
     compressed = zlib.compress(packed)
     output.mkdir(parents=True, exist_ok=True)
@@ -101,9 +87,9 @@ def patch_client(output):
         end = (i + 1) * chunk_size if i < 6 else len(compressed)
         (output / f'{VERSION}baseSource_{i}').write_bytes(compressed[i * chunk_size:end])
     from task_client_fix import apply_task_fix
-    client = apply_task_fix(reconstruct_client())
+    client = rewrite_client_links(apply_task_fix(reconstruct_client()))
     (output / 'latest-client.swf').write_bytes(client)
-    print('Prepared client overlay: local registration, task button fix, Jumpfight = 1')
+    print('Prepared client overlay: local service links, task/battle fixes, Jumpfight = 1')
 
 
 if __name__ == '__main__':

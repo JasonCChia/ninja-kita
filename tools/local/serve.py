@@ -86,7 +86,7 @@ async def start_backend():
         spawn(name, [WINE, JAVA, '-Xms64m', '-Xmx768m', '-Dfile.encoding=UTF-8',
                      '-Djava.net.preferIPv4Stack=true', f'-Dcom.d2.props=/{name}.properties',
                      '-Dcom.d2.service.instance=game01', '-cp',
-                     r'Z:\repo\tools\local\java;config;..\code;..\code\lib\*',
+                     r'Z:\repo\tools\local\java;..\code\local-lib\*;config;..\code;..\code\lib\*',
                      'LocalLauncher', rf'Z:\runtime\control\{name}.commands', main])
         await wait_port(name)
     spawn('gateway', [WINE, 'DmEnter-local.exe', 'DmEnter-local01.ini'])
@@ -99,6 +99,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == '/local-links.js':
+            self.send_content((REPO / 'tools/local/local-links.js').read_bytes(), 'application/javascript')
+            return
+        if path == '/topup':
+            query = parse_qs(urlsplit(self.path).query)
+            username = next((query[key][0] for key in ('username', 'account', 'userName', 'loginName') if query.get(key)), '')
+            self.topup_page(username=username)
+            return
+        if path == '/services' or path.startswith('/services/'):
+            from local_services import PAGES, shell
+            title, content = PAGES.get(path.rsplit('/', 1)[-1], PAGES['link'])
+            self.send_content(shell(title, content).encode(), 'text/html; charset=utf-8')
+            return
         if path == '/register':
             self.registration_page()
             return
@@ -162,7 +175,62 @@ class Handler(SimpleHTTPRequestHandler):
         page = page.replace('{{MESSAGE}}', html.escape(message)).replace('{{TOKEN}}', REGISTER_TOKEN)
         self.send_content(page.encode(), 'text/html; charset=utf-8', status)
 
+    def topup_page(self, message='', username='', status=200):
+        from local_services import connect_db, topup_page
+        accounts = []
+        try:
+            connection = connect_db()
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute('SELECT account FROM account ORDER BY account LIMIT 500')
+                    accounts = [row[0] for row in cursor.fetchall()]
+            finally:
+                connection.close()
+        except Exception:
+            message = message or 'Database belum siap. Tunggu layanan lokal siap sebelum top-up.'
+        page = topup_page(REGISTER_TOKEN, message, username, accounts)
+        self.send_content(page.encode(), 'text/html; charset=utf-8', status)
+
+    def post_topup(self):
+        from local_services import connect_db, credit_wallet, SCHEMA
+        origin = self.headers.get('Origin')
+        if origin and origin not in ('http://127.0.0.1:18100', 'http://localhost:18100'):
+            self.send_error(403)
+            return
+        username = ''
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 4096 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+                raise ValueError('Form tidak valid.')
+            fields = parse_qs(self.rfile.read(size).decode('utf-8'), max_num_fields=8)
+            value = lambda key: fields.get(key, [''])[0]
+            if not secrets.compare_digest(value('token').encode(), REGISTER_TOKEN.encode()):
+                self.topup_page('Form kedaluwarsa. Muat ulang halaman lalu coba lagi.', status=403)
+                return
+            username = value('username')
+            amount = int(value('amount'))
+            request_id = value('request_id')
+            connection = connect_db()
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(SCHEMA)
+                account, added = credit_wallet(connection, username, amount, request_id)
+            finally:
+                connection.close()
+        except (ValueError, UnicodeError) as error:
+            self.topup_page(str(error) or 'Form tidak valid.', username, 400)
+            return
+        except Exception:
+            self.topup_page('Database belum tersedia. Coba lagi dengan form yang sama; permintaan tidak digandakan.', username, 503)
+            return
+        message = (f'{amount:,} Gold ditambahkan ke dompet akun {account}. '
+                   if added else f'Top-up ini sudah diproses untuk akun {account}; tidak ditambahkan dua kali. ')
+        self.topup_page(message + 'Kembali ke game dan login ulang untuk mengambil Gold.', account)
+
     def do_POST(self):
+        if urlsplit(self.path).path == '/topup':
+            self.post_topup()
+            return
         if urlsplit(self.path).path != '/register':
             self.send_error(404)
             return

@@ -38,6 +38,31 @@ database lokal; username 3–24 huruf/angka/garis bawah dan password 6–40
 karakter ASCII tanpa spasi. Tidak memakai situs registrasi lama.
 Setelah memperbarui repo, jalankan kembali `sh tools/local/local.sh start`
 untuk membangun runtime dan overlay client terbaru, lalu muat ulang browser.
+Menu **Top-up Gold** tersedia di header dan `http://127.0.0.1:18100/topup`.
+Isi username akun lokal dan jumlah Gold, lalu klik **Tambah Gold**. Tidak ada
+pembayaran, password, OTP, persetujuan admin, atau dialog konfirmasi. Akun
+harus sudah ada; jumlah 1–1.000.000 Gold per pengiriman. Setelah top-up,
+kembali ke game dan login ulang untuk mengambil Gold dari dompet akun bawaan
+(`account.purse`). Kredit tidak langsung menimpa snapshot karakter yang
+sedang online. Jika akun memiliki beberapa karakter, login memakai karakter
+yang akan menerima Gold. Refresh formulir yang sudah terkirim tidak
+menggandakan kredit; pengiriman baru tetap bisa menambah kredit lagi.
+
+Menu **Gold / Website / Bantuan / Forum / Support / tautan platform lama**
+diarahkan ke `/topup`, `/register`, atau `/services/...`. URL pada enam tabel
+aset dan string bytecode dilokalkan, popup browser juga dipetakan ke layanan
+lokal. Halaman komunitas/sosial lokal menggantikan link lama dan tidak
+menyimulasikan forum atau pembayaran eksternal. Namespace internal Flash/XML
+tetap dipertahankan.
+
+Runtime menghasilkan `local-wallet.jar` terpisah di `state/app/code/local-lib`.
+Overlay ini menambah penguncian baris pada query dompet selama transaksi
+bawaan backend, agar pengambilan Gold dan top-up bersamaan tidak menimpa
+kredit. Ledger `local_topups` disimpan dalam database lokal untuk audit dan
+pencegahan pengiriman ulang. JAR asli tidak diubah. Perubahan layanan/top-up
+ini sudah diperiksa offline (SQL transaksi dengan SQLite, integritas tabel
+AMF/SWF, serta pemetaan popup), belum diuji ulang di server MariaDB/game.
+
 URL rekaman pertarungan yang semula menunjuk ke port HTTP 80 diarahkan oleh
 konfigurasi Ruffle ke server lokal 18100 dan disajikan dari runtime fight.
 
@@ -45,7 +70,7 @@ Salinan skrip backend diberi pustaka kompatibilitas Rhino milik Nashorn agar
 `importPackage` dari Java 6 berjalan pada Java 8. Overlay paket aset juga
 menambahkan opsi `Jumpfight=1` yang hilang dari konfigurasi client: opsi bawaan
 ini melewati tayangan pertarungan pengantar setelah membuat karakter.
-Seluruh 538 record aset lain dalam paket dasar dipertahankan byte demi byte.
+Seluruh 534 record aset lain dalam paket dasar dipertahankan byte demi byte.
 Client yang disajikan direkonstruksi dari tujuh bagian sesuai manifest
 `apache/dm.dm`, dengan SHA-256 diperiksa. SWF mandiri dalam backup berbeda
 build sehingga tidak dipakai sebagai client runtime.
@@ -56,6 +81,10 @@ Pengujian browser dapat dijalankan dengan Chrome yang sudah terpasang:
 npm ci --prefix tools/local
 node tools/local/check-player.cjs --login
 node tools/local/check-registration.cjs
+
+# Pemeriksaan offline layanan lokal (tanpa menjalankan game/database):
+python3 -m unittest discover -s tools/local -p 'test_local_*.py' -v
+node tools/local/test-local-links.cjs
 ```
 
 Screenshot dan log pengujian disimpan di `tools/local/state`.

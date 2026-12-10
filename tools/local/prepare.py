@@ -5,6 +5,7 @@ import re
 import shutil
 import tarfile
 from patch_client import patch_client
+from patch_wallet import patch_wallet
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / 'tools/local/state'
@@ -22,6 +23,7 @@ def prepare():
     if code.is_symlink():
         code.unlink()
     code.mkdir(exist_ok=True)
+    patch_wallet(code / 'local-lib')
     # Runtime resources may be updated by the game; preserve the source backup.
     if not (code / 'props').exists():
         temporary = code / 'props-copy'
