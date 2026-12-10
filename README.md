@@ -84,6 +84,12 @@ meskipun diklik ganda. Pemeriksaan integritas SWF offline juga lulus.
 Setelah `git pull` dan `sh tools/local/local.sh start`, muat ulang browser
 untuk mengambil client terbaru.
 
+Tombol **Tutup** pada hasil pertarungan (`UI_FightResult`) juga memakai
+fallback klik skin background yang sama. Penutupan dibatasi satu kali per
+pembukaan dialog, dan listener dibersihkan ketika dialog ditutup. Perubahan
+hasil pertarungan ini baru diperiksa lewat kompilasi/dekompilasi dan tes
+integritas offline; belum diuji dalam pertarungan setelah patch ini.
+
 Source AS3 tersedia di `tools/local/as3`. Delta bytecode terverifikasi
 `task-client-fix.json` otomatis diterapkan oleh persiapan client; pengguna
 Windows tidak perlu memasang compiler Flash. Untuk membangun ulang delta

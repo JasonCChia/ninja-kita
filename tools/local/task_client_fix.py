@@ -7,7 +7,16 @@ import struct
 import zlib
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / 'as3/GameUI/AsUILogic/Task/_ok3453.as'
+SOURCES = {
+    'GameUI.AsUILogic.Task._ok3453': HERE / 'as3/GameUI/AsUILogic/Task/_ok3453.as',
+    'GameUI.AsUILogic.UI_FightResult.UI_FightResult': HERE / 'as3/GameUI/AsUILogic/UI_FightResult/UI_FightResult.as',
+}
+
+
+def source_hashes():
+    # Normalize checkout line endings, including Git for Windows CRLF.
+    return {name: hashlib.sha256(path.read_text(encoding='utf-8').encode('utf-8')).hexdigest()
+            for name, path in SOURCES.items()}
 PATCH = HERE / 'task-client-fix.json'
 
 
@@ -28,8 +37,8 @@ def apply_task_fix(client):
     original = unpack_swf(client)
     if hashlib.sha256(original).hexdigest() != patch['original_sha256']:
         raise ValueError('Task patch rejected an unknown client build')
-    if hashlib.sha256(SOURCE.read_text(encoding='utf-8').encode('utf-8')).hexdigest() != patch['as3_sha256']:
-        raise ValueError('Task source changed; rebuild task-client-fix.json')
+    if source_hashes() != patch['as3_sha256']:
+        raise ValueError('Client dialog source changed; rebuild task-client-fix.json')
     parts = []
     for operation in patch['operations']:
         if isinstance(operation, str):
@@ -71,5 +80,5 @@ def make_patch(original, patched):
         operations.append(base64.b64encode(patched[literal:]).decode())
     return {'original_sha256': hashlib.sha256(original).hexdigest(),
             'patched_sha256': hashlib.sha256(patched).hexdigest(),
-            'as3_sha256': hashlib.sha256(SOURCE.read_text(encoding='utf-8').encode('utf-8')).hexdigest(),
+            'as3_sha256': source_hashes(),
             'operations': operations}

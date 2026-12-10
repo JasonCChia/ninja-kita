@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 from patch_client import reconstruct_client
-from task_client_fix import HERE, SOURCE, PATCH, make_patch, apply_task_fix
+from task_client_fix import HERE, SOURCES, PATCH, make_patch, apply_task_fix
 
 
 def build(ffdec):
@@ -15,7 +15,7 @@ def build(ffdec):
     (output / 'original.swf').write_bytes(original)
     subprocess.run(['java', '-Xmx512m', '-XX:ActiveProcessorCount=2', '-jar', str(ffdec.resolve()),
                     '-replace', str(output / 'original.swf'), str(output / 'patched.swf'),
-                    'GameUI.AsUILogic.Task._ok3453', str(SOURCE)], check=True, cwd=output)
+                    *[argument for name, source in SOURCES.items() for argument in (name, str(source))]], check=True, cwd=output)
     patched = (output / 'patched.swf').read_bytes()
     PATCH.write_text(json.dumps(make_patch(original, patched), separators=(',', ':')) + '\n')
     apply_task_fix(original)

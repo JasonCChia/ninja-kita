@@ -1,5 +1,9 @@
 import struct
 import unittest
+from unittest.mock import patch
+from pathlib import Path
+import tempfile
+import task_client_fix
 from patch_client import reconstruct_client
 from task_client_fix import apply_task_fix, unpack_swf
 
@@ -47,6 +51,15 @@ class TaskClientPatchTest(unittest.TestCase):
         raw[-3] ^= 1
         with self.assertRaisesRegex(ValueError, 'unknown client'):
             apply_task_fix(bytes(raw))
+
+    def test_rejects_changed_battle_source(self):
+        name = 'GameUI.AsUILogic.UI_FightResult.UI_FightResult'
+        with tempfile.TemporaryDirectory() as directory:
+            modified = Path(directory) / 'UI_FightResult.as'
+            modified.write_text('changed battle dialog source', encoding='utf-8')
+            with patch.dict(task_client_fix.SOURCES, {name: modified}):
+                with self.assertRaisesRegex(ValueError, 'source changed'):
+                    apply_task_fix(self.original)
 
     def test_rejects_truncated_swf(self):
         with self.assertRaises(ValueError):
