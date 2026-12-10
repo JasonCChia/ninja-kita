@@ -16,6 +16,8 @@ package GameUI.AsUILogic.Task
    import flash.display.Sprite;
    import flash.events.MouseEvent;
    import flash.events.Event;
+   import flash.utils.getQualifiedClassName;
+   import flash.geom.Point;
    import org.aswing.JButton;
    import org.aswing.JPanel;
    import org.aswing.JTabbedPane;
@@ -64,6 +66,8 @@ package GameUI.AsUILogic.Task
       public var _taskID:int;
 
       private var localTaskPending:Boolean = false;
+
+      private var localTaskPointerDown:Boolean = false;
       
       public function _ok3453()
       {
@@ -131,6 +135,8 @@ package GameUI.AsUILogic.Task
       
       override protected function onHideUI(param1:_th143) : void
       {
+         LittleNinjasClient.RootObject.stage.removeEventListener(MouseEvent.MOUSE_DOWN,this.localTaskPointer,true);
+         LittleNinjasClient.RootObject.stage.removeEventListener(MouseEvent.CLICK,this.localTaskPointer,true);
          super.onHideUI(param1);
          API.ClientCommand._mh1943(_np3938.Client_Command_TaskInfo_Hide,{});
          (this._UI._ti3126("btn_Accept") as JButton).removeActionListener(this._kr2754);
@@ -162,6 +168,9 @@ package GameUI.AsUILogic.Task
          super.onShowUI(param1);
          this.clear();
          this.localTaskPending = false;
+         this.localTaskPointerDown = false;
+         LittleNinjasClient.RootObject.stage.addEventListener(MouseEvent.MOUSE_DOWN,this.localTaskPointer,true);
+         LittleNinjasClient.RootObject.stage.addEventListener(MouseEvent.CLICK,this.localTaskPointer,true);
          if(this._UI._cb2861 == null)
          {
             return;
@@ -246,6 +255,34 @@ package GameUI.AsUILogic.Task
          API.ClientTipMng._le622(this._itemConfig4);
       }
       
+      // Some frame skins receive the hit instead of their sibling JButton in
+      // Ruffle. Delegate only a complete click inside this dialog's button,
+      // never clicks belonging to another window or a disabled control.
+      private function localTaskPointer(event:MouseEvent) : void
+      {
+         var button:JButton = this._UI._ti3126("btn_Accept") as JButton;
+         var point:Point = button.globalToLocal(new Point(event.stageX,event.stageY));
+         var background:Boolean = getQualifiedClassName(event.target) == "Frame_activeBG";
+         var owned:Boolean = this._qt5137 != null && this._qt5137.contains(event.target as DisplayObject);
+         var inside:Boolean = point.x >= 0 && point.y >= 0 && point.x < button.getWidth() && point.y < button.getHeight();
+         var eligible:Boolean = background && owned && inside && button.isVisible() && button.isEnabled();
+         if(background && inside)
+         {
+            trace("LOCAL_TASK_HIT",this._taskID,event.type,owned,eligible);
+         }
+         if(event.type == MouseEvent.MOUSE_DOWN)
+         {
+            this.localTaskPointerDown = eligible;
+            return;
+         }
+         var complete:Boolean = this.localTaskPointerDown && eligible;
+         this.localTaskPointerDown = false;
+         if(complete)
+         {
+            this._kr2754(event);
+         }
+      }
+
       private function _kr2754(param1:Event) : void
       {
          if(this.localTaskPending || !(this._UI._ti3126("btn_Accept") as JButton).isEnabled())
@@ -306,6 +343,7 @@ package GameUI.AsUILogic.Task
          _loc4_._br1313(API.ObjectFactory._hy3520(_loc3_));
          _loc4_._yi4615(this._type);
          this.localTaskPending = true;
+         trace("LOCAL_TASK_REQUEST",this._taskID,this._type);
          API.CustomSever._pp4117(_ek3774.CLIENT_CUSTOM_TASK_ANSWER,_loc4_);
          API.UIManager._bm4182(_ec1045._ok3453);
          if(this._taskID == 37629 || this._taskID == 37630 || this._taskID == 37631 || this._taskID == 37632 || this._taskID == 37633)

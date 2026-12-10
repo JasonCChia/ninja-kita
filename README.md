@@ -69,16 +69,20 @@ kembali dengan lokasi serta HP terakhirnya.
 Perbaikan terbaru tombol **Terima misi / Klaim hadiah** ada pada dialog
 `GameUI.AsUILogic.Task._ok3453`. Dialog mendengarkan klik mouse langsung
 sebagai fallback event AsWing, dengan pengaman satu pengiriman per pembukaan
-dialog. Jika NPC tujuan belum dimuat, client meminta navigasi NPC melalui
-protokol misi yang sudah ada dan menampilkan petunjuk. Validasi misi dan
-pemberian hadiah tetap dilakukan backend.
+dialog. Pada layar lebar, pengujian menemukan klik di dalam tombol justru
+mengenai skin `Frame_activeBG`. Handler capture sekarang mengenali satu
+rangkaian tekan/klik di area tombol milik dialog yang sama, lalu meneruskannya
+ke handler misi normal. Klik di jendela lain, kontrol tersembunyi/nonaktif,
+dan pengiriman ganda tetap ditolak. Jika NPC tujuan belum dimuat, client
+memakai navigasi NPC yang sudah ada. Validasi dan pemberian hadiah tetap
+berada di backend.
 
-Patch ini baru diperiksa secara offline (kompilasi/dekompilasi ulang dan
-integritas SWF), belum diuji ulang di game. Untuk pengujian manual setelah
-`git pull` dan `sh tools/local/local.sh start`, muat ulang browser, terima satu
-misi dari NPC, selesaikan, lalu klaim hadiah. Pastikan status berubah dan
-hadiah masuk sekali. Coba juga membuka dialog saat NPC tidak ada di scene:
-sekarang harus ada navigasi/pesan, bukan diam tanpa respons.
+Perbaikan telah diuji di Ruffle pada 1280×900 dan 1844×916, termasuk setelah
+resize: klaim **Panel Misi** memberi 15 EXP dan 10 Gift Coupon sekali, lalu
+**Terima misi** pada **Latihan Bertarung [I]** berhasil dengan satu request
+meskipun diklik ganda. Pemeriksaan integritas SWF offline juga lulus.
+Setelah `git pull` dan `sh tools/local/local.sh start`, muat ulang browser
+untuk mengambil client terbaru.
 
 Source AS3 tersedia di `tools/local/as3`. Delta bytecode terverifikasi
 `task-client-fix.json` otomatis diterapkan oleh persiapan client; pengguna
