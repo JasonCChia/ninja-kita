@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "model": 19,
+  "fps": 12,
+  "frameWidth": 256,
+  "frameHeight": 192,
+  "originY": 0.9375,
+  "columns": 8,
+  "registration": "Frames are normalized to bottom-center of a common cell; exact original Flash registration is not yet ported.",
+  "clips": [
+    {"name":"idle","motion":100,"symbol":4,"frames":2,"repeat":-1,"minimumUnique":1},
+    {"name":"walk","motion":6,"symbol":10,"frames":14,"repeat":-1,"minimumUnique":2},
+    {"name":"attack","motion":1,"symbol":12,"frames":11,"repeat":0,"minimumUnique":2},
+    {"name":"hit","motion":4,"symbol":4,"frames":5,"repeat":0,"minimumUnique":2}
+  ]
+}

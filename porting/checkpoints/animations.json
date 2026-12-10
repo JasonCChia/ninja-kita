@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "feature": "animations",
+  "status": "prototype_complete",
+  "verified_on": "2026-12-10",
+  "config": "porting/animations.json",
+  "provenance": "porting/assets.json",
+  "native_files": [
+    "native/src/world.ts",
+    "native/public/assets/hero.png",
+    "native/public/assets/hero.json"
+  ],
+  "decisions": [
+    "32 original primary-timeline frames at 12 FPS: idle 2 (1 unique), walk 14 (4 unique), attack 11 (5 unique), hit 5 (3 unique).",
+    "Motion names are curated prototype mappings for model 19, not a complete legacy animation-state mapping.",
+    "Fixed 256x192 cells are bottom aligned; exact Flash registration is not yet reproduced.",
+    "Knockdown uses original hit pose plus a native rotation tween. Sunflower remains procedural."
+  ],
+  "tests": [
+    "npm run test:browser --prefix native: original walk frame indices and rendered canvas pixels change; animation preview preserves quest save",
+    "python3 tools/porting/verify_assets.py: all 5 generated outputs and source hashes verified",
+    "Visual inspection: native/.playwright/08-original-attack.png"
+  ],
+  "remaining": [
+    "Extract original Sunflower clips and verify semantic motion mappings.",
+    "Port exact symbol registration, nested timelines, effects and original knockdown clip as needed."
+  ]
+}

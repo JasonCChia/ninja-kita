@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "feature": "sunflower",
+  "status": "prototype_complete",
+  "target": "Open Tambang Batu after quest \u2192 play local battle \u2192 inspect result \u2192 close or replay",
+  "legacy_refs": [
+    {
+      "path": "tools/local/as3/GameUI/AsUILogic/UI_FightResult/UI_FightResult.as",
+      "sha256": "b6dea35c1f7e7b530e153bdee82fd17eebe5281c9a62dabfb08e33493eba50d7",
+      "method": "_ax358"
+    }
+  ],
+  "native_files": [
+    "native/src/model.ts",
+    "native/src/world.ts",
+    "native/src/main.ts"
+  ],
+  "decisions": [
+    "Combat is an explicitly labelled deterministic local simulation, not a port of the Java battle engine.",
+    "Closing the result uses a DOM button and returns to the outskirts. Replay does not add another completed battle.",
+    "No combat rewards are granted; only the first quest grants its sourced reward."
+  ],
+  "tests": [
+    "npm run build --prefix native: passed",
+    "npm test --prefix native: passed",
+    "npm run test:browser --prefix native: desktop, wide, mobile, persistence, rewards once, result close and replay passed"
+  ],
+  "remaining": [
+    "Inspect Java damage/turn rules and capture real protocol fixtures before claiming combat parity."
+  ],
+  "verified_on": "2026-12-10",
+  "test_artifacts": [
+    "native/.playwright/summary.json",
+    "native/.playwright/browser.log"
+  ]
+}

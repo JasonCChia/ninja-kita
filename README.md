@@ -1,6 +1,45 @@
 # pockie-ninja
 Backup from Pockie Ninja's service
 
+## Prototipe web native (Phaser + TypeScript)
+
+Dari root repo, dengan Node.js 22+:
+
+```sh
+npm ci --prefix native
+npm run dev --prefix native
+```
+
+Buka **http://127.0.0.1:18120**. Masuk Desa Api, bicara dengan Ketua Desa,
+terima dan klaim quest pertama, lalu masuk Tambang Batu untuk pertarungan
+Sunflower. Tombol pratinjau gerak menampilkan sprite asli karakter: diam,
+lari, serang, dan terkena hit. Jatuh memakai transisi native; Sunflower
+masih digambar secara prosedural.
+
+Ini prototipe satu alur. Pertarungan adalah simulasi lokal deterministik;
+rumus server Java belum dipindahkan. Progres memakai localStorage browser,
+terpisah dari database legacy. Prototipe tidak membutuhkan Ruffle, Wine,
+Docker, atau server game lama. Hentikan preview dengan Ctrl+C.
+
+```sh
+npm run build --prefix native
+npm test --prefix native
+npm run preview --prefix native
+# Terminal lain, Chrome tersedia; CHROME_PATH dapat diatur:
+npm run test:browser --prefix native
+python3 -m unittest discover -s tools/porting -p 'test_*.py'
+python3 tools/porting/verify_assets.py
+```
+
+Panduan agent: [flash-porting](skills/flash-porting/SKILL.md). Checkpoint
+fitur ada di `porting/checkpoints/`; indeks SQLite dan hasil ekstraksi
+adalah cache lokal yang diabaikan Git. Untuk pencarian terbatas:
+
+```sh
+python3 tools/porting/catalog.py index
+python3 tools/porting/catalog.py search 'npc dialog' --limit 5
+```
+
 ## Menjalankan lokal melalui Ruffle
 
 Runtime Linux memakai Docker Compose, Wine, Java 8 Windows, MariaDB, dan Ruffle

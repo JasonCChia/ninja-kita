@@ -1,0 +1,16 @@
+{
+  "id": 90000,
+  "title": "Kunjungi Ketua Desa",
+  "npc": "n11001",
+  "scene": 111,
+  "autoAcceptOriginal": true,
+  "reward": {
+    "exp": 5,
+    "stones": 100,
+    "coupons": 10,
+    "item": "i159104",
+    "itemCount": 1
+  },
+  "source": "app/code/props/serv/game/Resource/task/Task.ini",
+  "git_blob": "631589333544bdb3b7b43fd82ba19f63a486b73d"
+}

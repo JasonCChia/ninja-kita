@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "feature": "legacy-first-quest",
+  "evidence": "Previously observed through Ruffle against the original Windows/Java runtime; no legacy server started for this port.",
+  "flows": [
+    {
+      "action": "Enter Desa Api and speak with Ketua Desa Api (n11001)",
+      "response": "NPC menu and dialogue shown; task records update after conversation."
+    },
+    {
+      "action": "Claim Kunjungi Ketua Desa / 90000",
+      "response": "5 EXP, 100 Batu, 10 Gift Coupon, one Lv.1 Newbie Pack; quest completed."
+    },
+    {
+      "action": "Click accept/claim in wide viewport 1844x916",
+      "response": "Legacy Frame_activeBG intercepted button hits. Scoped capture fallback fixed it; one request per action."
+    },
+    {
+      "action": "Fight Sunflower without proper starter equipment",
+      "response": "Replay displayed through local /fight route; result was defeat. This observation does not establish Java combat formulas."
+    }
+  ],
+  "references": [
+    {
+      "path": "app/code/props/serv/game/Resource/task/Task.ini",
+      "sha256": "99eda5e9de25447fcdb482c89a5b4b549c655a0e197ecc978b252e171f523858"
+    },
+    {
+      "path": "tools/local/as3/GameUI/AsUILogic/Task/_ok3453.as",
+      "sha256": "5e64835be848e6d7ffdf26d2d2b3fe60aaa30fdaa5ffea7db57700b52990e73c",
+      "method": "localTaskPointer"
+    },
+    {
+      "path": "tools/local/as3/GameUI/AsUILogic/UI_FightResult/UI_FightResult.as",
+      "sha256": "b6dea35c1f7e7b530e153bdee82fd17eebe5281c9a62dabfb08e33493eba50d7",
+      "method": "_ax358"
+    }
+  ],
+  "optional_local_artifacts": [
+    "tools/local/state/first-quest-complete.png",
+    "tools/local/state/bridge-claim-result.png",
+    "tools/local/state/wide-training-accepted.png",
+    "tools/local/state/battle-end-check.png"
+  ],
+  "artifact_note": "Runtime screenshots/logs are ignored local artifacts and may be absent in a new clone; the source paths above are committed."
+}
