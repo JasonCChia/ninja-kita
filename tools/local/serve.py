@@ -4,12 +4,15 @@ import asyncio
 import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import html
+import re
+import secrets
 from pathlib import Path
 import signal
 import subprocess
 import threading
 import zlib
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 REPO = Path('/repo') if Path('/repo').exists() else Path(__file__).resolve().parents[2]
 STATE = Path('/runtime') if Path('/runtime').exists() else REPO / 'tools/local/state'
@@ -18,6 +21,7 @@ WINE = '/usr/lib/wine/wine64'
 JAVA = r'Z:\opt\jre\bin\java.exe'
 PROCESSES = {}
 COMMANDS = {}
+REGISTER_TOKEN = secrets.token_urlsafe(32)
 PORTS = {'gamedb': 10800, 'pubdata01': 9001, 'pubdata02': 9002,
          'pubdata03': 9003, 'game01': 8001, 'gateway': 7001}
 
@@ -95,6 +99,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == '/register':
+            self.registration_page()
+            return
         if path in ('/', '/index.html'):
             self.send_content((REPO / 'tools/local/player.html').read_bytes(), 'text/html; charset=utf-8')
             return
@@ -150,6 +157,58 @@ class Handler(SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+    def registration_page(self, message='', status=200):
+        page = (REPO / 'tools/local/register.html').read_text()
+        page = page.replace('{{MESSAGE}}', html.escape(message)).replace('{{TOKEN}}', REGISTER_TOKEN)
+        self.send_content(page.encode(), 'text/html; charset=utf-8', status)
+
+    def do_POST(self):
+        if urlsplit(self.path).path != '/register':
+            self.send_error(404)
+            return
+        origin = self.headers.get('Origin')
+        if origin and origin not in ('http://127.0.0.1:18100', 'http://localhost:18100'):
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 4096 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+                raise ValueError()
+            fields = parse_qs(self.rfile.read(size).decode('utf-8'), max_num_fields=8)
+            value = lambda key: fields.get(key, [''])[0]
+            if not secrets.compare_digest(value('token').encode(), REGISTER_TOKEN.encode()):
+                self.registration_page('Form kedaluwarsa. Muat ulang halaman lalu coba lagi.', 403)
+                return
+            username, password = value('username'), value('password')
+            if not re.fullmatch(r'[A-Za-z0-9_]{3,24}', username):
+                raise ValueError('Username harus 3–24 huruf, angka, atau garis bawah.')
+            if not re.fullmatch(r'[\x21-\x7e]{6,40}', password):
+                raise ValueError('Password harus 6–40 karakter ASCII tanpa spasi.')
+            if password != value('confirm'):
+                raise ValueError('Konfirmasi password tidak sama.')
+        except (ValueError, UnicodeError) as error:
+            self.registration_page(str(error) or 'Form tidak valid.', 400)
+            return
+        import pymysql
+        try:
+            connection = pymysql.connect(host='db', user='pockie', password='pockie-local-only',
+                                         database='webgamedb', charset='utf8', connect_timeout=5,
+                                         read_timeout=5, write_timeout=5, autocommit=True)
+            try:
+                with connection.cursor() as cursor:
+                    # Legacy login compares the stored password directly.
+                    cursor.execute('INSERT INTO account (account,psw,adult) VALUES (%s,%s,1)',
+                                   (username, password))
+            finally:
+                connection.close()
+        except pymysql.err.IntegrityError:
+            self.registration_page('Username sudah dipakai. Pilih username lain.', 409)
+            return
+        except pymysql.MySQLError:
+            self.registration_page('Database belum siap. Tunggu sebentar lalu coba lagi.', 503)
+            return
+        self.registration_page('Akun berhasil dibuat. Kembali ke game dan login dengan akun baru.')
+
     def translate_path(self, path):
         # Original hosting was Windows: Flash requests mixed-case asset paths.
         current = REPO / 'apache'
@@ -165,8 +224,8 @@ class Handler(SimpleHTTPRequestHandler):
                 current = exact
         return str(current)
 
-    def send_content(self, content, mime):
-        self.send_response(200)
+    def send_content(self, content, mime, status=200):
+        self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(content)))
         self.send_header('Cache-Control', 'no-store')

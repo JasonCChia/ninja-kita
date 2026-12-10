@@ -23,6 +23,24 @@ def records(data):
         raise ValueError('Invalid base-resource boundary')
 
 
+def local_registration(config):
+    # Replace one inline AMF3 string without changing its reference-table index.
+    marker = b'\x13RegistUrl\x06'
+    start = config.index(marker) + len(marker)
+    end = start
+    header = 0
+    for index in range(4):
+        value = config[end]
+        end += 1
+        header = (header << (8 if index == 3 else 7)) | (value if index == 3 else value & 127)
+        if index == 3 or value < 128:
+            break
+    assert header & 1, 'Registration URL must be an inline string'
+    length = header >> 1
+    url = b'/register'
+    return config[:start] + bytes([len(url) * 2 + 1]) + url + config[end + length:]
+
+
 def patch_client(output):
     source = ROOT / 'apache/source/BaseSource'
     combined = b''.join((source / f'{VERSION}baseSource_{i}').read_bytes() for i in range(7))
@@ -42,13 +60,17 @@ def patch_client(output):
             config = config[:-1] + b'\x13Jumpfight\x06\x031\x01'
             payload = payload[:name_length] + zlib.compress(config)
             changed += 1
+        if name in ('Binary_GameDataConfig.kv', 'Binary_PlatConfigLocal.kv'):
+            name_length = 2 + len(name.encode())
+            config = local_registration(zlib.decompress(payload[name_length:]))
+            payload = payload[:name_length] + zlib.compress(config)
         patched.append((name, payload))
     assert changed == 1
     packed = b''.join(struct.pack('>I', len(payload)) + payload for _, payload in patched)
     assert list(records(packed)) == patched
     for (name, before), (other_name, after) in zip(original, patched):
         assert name == other_name
-        if name != 'Binary_GameDataConfig.kv':
+        if name not in ('Binary_GameDataConfig.kv', 'Binary_PlatConfigLocal.kv'):
             assert before == after
     compressed = zlib.compress(packed)
     output.mkdir(parents=True, exist_ok=True)
@@ -75,7 +97,7 @@ def patch_client(output):
     assert len(zlib.decompress(client[8:])) + 8 == struct.unpack_from('<I', client, 4)[0]
     assert hashlib.sha256(client).hexdigest() == 'ae5f45e23b97ba6e5c4d8536b08ae4c37be4fcefb8435447797f28c056b155f6'
     (output / 'latest-client.swf').write_bytes(client)
-    print('Prepared client overlay: missing Jumpfight flag = 1 (skip intro replay)')
+    print('Prepared client overlay: local registration URL and Jumpfight = 1')
 
 
 if __name__ == '__main__':

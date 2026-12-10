@@ -1,7 +1,7 @@
 FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    wine64 xvfb xauth unzip python3 python3-websockets ca-certificates \
+    wine64 xvfb xauth unzip python3 python3-websockets python3-pymysql ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY vendor/jre8-windows.zip /tmp/jre.zip
 RUN echo '24c1162da5716dc261a57544a9a97ab302f5b3bd425ebea68769a39a29af3efe  /tmp/jre.zip' | sha256sum -c - \

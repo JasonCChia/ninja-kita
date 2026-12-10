@@ -32,6 +32,12 @@ gateway 7001 di jaringan container. Browser memakai WebSocket 18101 untuk
 menjangkau TCP gateway; hanya port HTTP 18100 dan WebSocket 18101 diterbitkan
 ke loopback host. CAS dan layanan pembayaran lama tidak dibutuhkan untuk
 login akun lokal.
+Tombol **Daftar** pada client dan tautan **Daftar akun lokal** membuka
+`http://127.0.0.1:18100/register`. Form ini membuat akun baru langsung dalam
+database lokal; username 3–24 huruf/angka/garis bawah dan password 6–40
+karakter ASCII tanpa spasi. Tidak memakai situs registrasi lama.
+Setelah memperbarui repo, jalankan kembali `sh tools/local/local.sh start`
+untuk membangun runtime dan overlay client terbaru, lalu muat ulang browser.
 URL rekaman pertarungan yang semula menunjuk ke port HTTP 80 diarahkan oleh
 konfigurasi Ruffle ke server lokal 18100 dan disajikan dari runtime fight.
 
@@ -39,7 +45,7 @@ Salinan skrip backend diberi pustaka kompatibilitas Rhino milik Nashorn agar
 `importPackage` dari Java 6 berjalan pada Java 8. Overlay paket aset juga
 menambahkan opsi `Jumpfight=1` yang hilang dari konfigurasi client: opsi bawaan
 ini melewati tayangan pertarungan pengantar setelah membuat karakter.
-Seluruh 539 record aset lain dalam paket dasar dipertahankan byte demi byte.
+Seluruh 538 record aset lain dalam paket dasar dipertahankan byte demi byte.
 Client yang disajikan direkonstruksi dari tujuh bagian sesuai manifest
 `apache/dm.dm`, dengan SHA-256 diperiksa. SWF mandiri dalam backup berbeda
 build sehingga tidak dipakai sebagai client runtime.
@@ -49,6 +55,7 @@ Pengujian browser dapat dijalankan dengan Chrome yang sudah terpasang:
 ```sh
 npm ci --prefix tools/local
 node tools/local/check-player.cjs --login
+node tools/local/check-registration.cjs
 ```
 
 Screenshot dan log pengujian disimpan di `tools/local/state`.

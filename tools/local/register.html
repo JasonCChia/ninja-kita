@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daftar akun lokal · Pockie Ninja</title>
+<style>
+body{background:#151923;color:#f3ead9;font:16px system-ui;margin:40px auto;padding:20px;max-width:440px}
+label{display:block;margin:18px 0}input,button{display:block;box-sizing:border-box;width:100%;padding:12px;margin-top:6px;font:inherit}
+a{color:#f2c77c}button{cursor:pointer}#message{line-height:1.5}
+</style>
+<h1>Daftar akun lokal</h1>
+<p>Akun ini hanya berlaku di server Pockie Ninja lokal.</p>
+<p id="message" role="status">{{MESSAGE}}</p>
+<form method="post" action="/register">
+<input type="hidden" name="token" value="{{TOKEN}}">
+<label>Username
+<input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" title="3–24 huruf, angka, atau garis bawah"></label>
+<label>Password
+<input name="password" type="password" autocomplete="new-password" required minlength="6" maxlength="40" pattern="[!-~]{6,40}" title="6–40 karakter ASCII tanpa spasi"></label>
+<label>Ulangi password
+<input name="confirm" type="password" autocomplete="new-password" required minlength="6" maxlength="40" pattern="[!-~]{6,40}" title="6–40 karakter ASCII tanpa spasi"></label>
+<p>Gunakan password khusus untuk game lokal ini.</p>
+<button type="submit">Buat akun</button>
+</form>
+<p><a href="/">Kembali ke game</a> — sesudah berhasil, login memakai akun baru.</p>
+</html>
