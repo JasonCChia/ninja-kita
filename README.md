@@ -66,6 +66,30 @@ lanjut dan event belum diuji menyeluruh.
 Restart normal juga telah diuji: snapshot tersimpan dan karakter dimuat
 kembali dengan lokasi serta HP terakhirnya.
 
+Perbaikan terbaru tombol **Terima misi / Klaim hadiah** ada pada dialog
+`GameUI.AsUILogic.Task._ok3453`. Dialog mendengarkan klik mouse langsung
+sebagai fallback event AsWing, dengan pengaman satu pengiriman per pembukaan
+dialog. Jika NPC tujuan belum dimuat, client meminta navigasi NPC melalui
+protokol misi yang sudah ada dan menampilkan petunjuk. Validasi misi dan
+pemberian hadiah tetap dilakukan backend.
+
+Patch ini baru diperiksa secara offline (kompilasi/dekompilasi ulang dan
+integritas SWF), belum diuji ulang di game. Untuk pengujian manual setelah
+`git pull` dan `sh tools/local/local.sh start`, muat ulang browser, terima satu
+misi dari NPC, selesaikan, lalu klaim hadiah. Pastikan status berubah dan
+hadiah masuk sekali. Coba juga membuka dialog saat NPC tidak ada di scene:
+sekarang harus ada navigasi/pesan, bukan diam tanpa respons.
+
+Source AS3 tersedia di `tools/local/as3`. Delta bytecode terverifikasi
+`task-client-fix.json` otomatis diterapkan oleh persiapan client; pengguna
+Windows tidak perlu memasang compiler Flash. Untuk membangun ulang delta
+dengan Java dan JPEXS 26.6.0 (tanpa menjalankan server):
+
+```sh
+python3 tools/local/build_task_fix.py --ffdec /path/to/ffdec.jar
+python3 -m unittest discover -s tools/local -p 'test_task_client_fix.py' -v
+```
+
 Konsol server memakai `LocalLauncher` agar perintah simpan/tutup tetap bekerja
 melalui Wine. Bytecode Java 8 disertakan; untuk membangunnya kembali:
 

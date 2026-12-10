@@ -41,6 +41,28 @@ def local_registration(config):
     return config[:start] + bytes([len(url) * 2 + 1]) + url + config[end + length:]
 
 
+def reconstruct_client():
+    # Reconstruct the actual production client selected by dm.dm. The loose
+    # LittleNinjasClient.swf is a different build from the multipart client.
+    manifest = (ROOT / 'apache/dm.dm').read_text(encoding='utf-8-sig').strip().split('|')
+    base, sizes, sequence = manifest
+    sizes = list(map(int, sizes.split(',')))
+    sequence = list(map(int, sequence.split(',')))
+    assert sorted(sequence) == list(range(1, len(sizes) + 1))
+    content = zlib.decompress(b''.join(
+        (ROOT / 'apache' / f'{base.lower()}_{i}').read_bytes() for i in range(7)))
+    parts = []
+    offset = 0
+    for size, index in zip(sizes, sequence):
+        parts.append((index, content[offset:offset + size]))
+        offset += size
+    client = b''.join(part for _, part in sorted(parts)) + content[offset:]
+    assert client[:3] == b'CWS'
+    assert len(zlib.decompress(client[8:])) + 8 == struct.unpack_from('<I', client, 4)[0]
+    assert hashlib.sha256(client).hexdigest() == 'ae5f45e23b97ba6e5c4d8536b08ae4c37be4fcefb8435447797f28c056b155f6'
+    return client
+
+
 def patch_client(output):
     source = ROOT / 'apache/source/BaseSource'
     combined = b''.join((source / f'{VERSION}baseSource_{i}').read_bytes() for i in range(7))
@@ -78,26 +100,10 @@ def patch_client(output):
     for i in range(7):
         end = (i + 1) * chunk_size if i < 6 else len(compressed)
         (output / f'{VERSION}baseSource_{i}').write_bytes(compressed[i * chunk_size:end])
-    # Reconstruct the actual production client selected by dm.dm. The loose
-    # LittleNinjasClient.swf is a different build from the multipart client.
-    manifest = (ROOT / 'apache/dm.dm').read_text(encoding='utf-8-sig').strip().split('|')
-    base, sizes, sequence = manifest
-    sizes = list(map(int, sizes.split(',')))
-    sequence = list(map(int, sequence.split(',')))
-    assert sorted(sequence) == list(range(1, len(sizes) + 1))
-    content = zlib.decompress(b''.join(
-        (ROOT / 'apache' / f'{base.lower()}_{i}').read_bytes() for i in range(7)))
-    parts = []
-    offset = 0
-    for size, index in zip(sizes, sequence):
-        parts.append((index, content[offset:offset + size]))
-        offset += size
-    client = b''.join(part for _, part in sorted(parts)) + content[offset:]
-    assert client[:3] == b'CWS'
-    assert len(zlib.decompress(client[8:])) + 8 == struct.unpack_from('<I', client, 4)[0]
-    assert hashlib.sha256(client).hexdigest() == 'ae5f45e23b97ba6e5c4d8536b08ae4c37be4fcefb8435447797f28c056b155f6'
+    from task_client_fix import apply_task_fix
+    client = apply_task_fix(reconstruct_client())
     (output / 'latest-client.swf').write_bytes(client)
-    print('Prepared client overlay: local registration URL and Jumpfight = 1')
+    print('Prepared client overlay: local registration, task button fix, Jumpfight = 1')
 
 
 if __name__ == '__main__':
